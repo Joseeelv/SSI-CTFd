@@ -1,0 +1,33 @@
+name: "AES-CBC con contrasena"
+category: "Criptografía"
+description: |
+  El documento `documento.enc` fue cifrado con AES-256-CBC y derivacion de clave
+  PBKDF2. La contrasena del escenario es:
+
+  ```
+  uca2026
+  ```
+
+  Descifralo y lee la flag personalizada:
+
+  ```bash
+  openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 \
+    -pass pass:uca2026 -in documento.enc -out documento.txt
+  cat documento.txt
+  ```
+
+  > `openssl enc` guarda el salt y el IV dentro del fichero `.enc`.
+value: 100
+type: standard
+state: visible
+flags:
+  - type: "campus_hmac"
+    content: "aes-cbc-2026-secret"
+    data: "aes_cbc_pass"
+hints:
+  - content: "Usa -pbkdf2 e -iter 200000 al descifrar; sin eso OpenSSL 3.x no deriva la misma clave."
+    cost: 10
+files: []
+tags:
+  - modulo_01_aes
+  - aes_cbc_decrypt

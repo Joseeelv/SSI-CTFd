@@ -1,0 +1,28 @@
+name: "GPG simetrico"
+category: "Criptografía"
+description: |
+  `mensaje.gpg` fue cifrado con GPG en modo simetrico (AES-256).
+
+  Pista de la contrasena: **nombre del campus en minusculas + ano actual**. El
+  campus es la Universidad de Cadiz: `uca`.
+
+  ```bash
+  gpg --batch --pinentry-mode loopback --passphrase uca2026 \
+    -d mensaje.gpg
+  # o interactivo:
+  gpg -d mensaje.gpg
+  ```
+value: 100
+type: standard
+state: visible
+flags:
+  - type: "campus_hmac"
+    content: "gpg-sym-2026-secret"
+    data: "gpg_sym"
+hints:
+  - content: "La contrasena es uca2026."
+    cost: 20
+files: []
+tags:
+  - modulo_04_gpg_x509
+  - gpg_simetrico

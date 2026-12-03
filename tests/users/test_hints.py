@@ -135,7 +135,7 @@ def test_unlocking_hints_with_cost_during_ctf_with_points():
 
 
 def test_unlocking_hints_with_cost_during_ctf_without_points():
-    """Test that hints with a cost are not unlocked if you don't have the points"""
+    """Hints with a cost can be unlocked without points: cost is deducted from score"""
     app = create_ctfd()
     with app.app_context():
         register_user(app)
@@ -149,16 +149,13 @@ def test_unlocking_hints_with_cost_during_ctf_without_points():
         assert r.get_json()["data"].get("content") is None
 
         r = client.post("/api/v1/unlocks", json={"target": 1, "type": "hints"})
-        assert (
-            r.get_json()["errors"]["score"]
-            == "You do not have enough points to unlock this hint"
-        )
+        assert r.status_code == 200
 
         r = client.get("/api/v1/hints/1")
-        assert r.get_json()["data"].get("content") is None
+        assert r.get_json()["data"].get("content") == "This is a hint"
 
         user = Users.query.filter_by(id=2).first()
-        assert user.score == 0
+        assert user.score == -10
     destroy_ctfd(app)
 
 

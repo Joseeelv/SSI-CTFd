@@ -1,0 +1,30 @@
+name: "Hashing e integridad"
+category: "Criptografía"
+description: |
+  Se entregan 25 documentos en `documentos.zip`. Solo uno coincide con el
+  SHA-256 y el MD5 de `hashes.txt`; ese documento contiene tu flag personalizada.
+
+  ```bash
+  unzip documentos.zip
+  sha256sum documento_*.txt
+  # o
+  bash verificar.sh
+  grep SSI-CTF documento_XX.txt
+  ```
+
+  Los demas documentos contienen variantes con cambios minimos: su hash cambia
+  por completo (efecto avalancha).
+value: 100
+type: standard
+state: visible
+flags:
+  - type: "campus_hmac"
+    content: "hash-integridad-2026-secret"
+    data: "hash"
+hints:
+  - content: "sha256sum documento_*.txt | grep $(awk '/SHA-256/{print $2}' hashes.txt)"
+    cost: 10
+files: []
+tags:
+  - modulo_03_hashing
+  - hash_integridad

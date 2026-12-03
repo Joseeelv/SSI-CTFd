@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="es" data-theme="dark" data-bs-theme="dark">
+
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="description" content="{{ Configs.ctf_description | striptags | truncate(160) }}">
+    <title>{% block title %}{{ Configs.ctf_name }}{% endblock %}</title>
+
+    <!-- Favicon -->
+    <link rel="icon" type="image/svg+xml" href="{{ url_for('views.themes', path='favicon.svg') }}">
+
+    <!-- Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link
+        href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap"
+        rel="stylesheet">
+
+    <!-- CTFd Core Styles -->
+    {% block stylesheets %}
+    {{ Assets.css("assets/scss/main.scss") }}
+    {% endblock %}
+
+    <!-- Theme Styles -->
+    <link rel="stylesheet" href="{{ url_for('views.themes_beta', path='style.css') }}?v=7">
+
+    {{ Plugins.styles }}
+
+    <script>
+        window.init = {
+            'urlRoot': "{{ request.script_root }}",
+            'csrfNonce': "{{ Session.nonce }}",
+            'userMode': "{{ Configs.user_mode }}",
+            'userId': {{ Session.id }},
+            'userName': {{ get_current_user_attrs().name | tojson if get_current_user_attrs() else 'null' }},
+            'userEmail': {{ get_current_user_attrs().email | tojson if get_current_user_attrs() else 'null' }},
+            'userVerified': {{ get_current_user_attrs().verified | tojson if get_current_user_attrs() else 'false' }},
+            'teamId': {{ Team.id | tojson if Team else 'null' }},
+            'teamName': {{ Team.name | tojson if Team else 'null' }},
+            'start': {{ Configs.start | tojson }},
+            'end': {{ Configs.end | tojson }},
+            'themeSettings': {{ Configs.theme_settings | tojson }},
+            'eventSounds': [
+                "/themes/core/static/sounds/notification.webm",
+                "/themes/core/static/sounds/notification.mp3",
+            ],
+        };
+    </script>
+    {{ Configs.theme_header }}
+</head>
+
+<body class="scanlines">
+    <a href="#main-content" class="skip-link">Saltar al contenido principal</a>
+    {% include "navbar.html" %}
+
+    <main id="main-content" class="main-content" role="main">
+        <div class="container mx-auto px-4 py-6 max-w-7xl">
+            <!-- Flash Messages -->
+            {% with messages = get_flashed_messages(with_categories=true) %}
+            {% if messages %}
+            <div class="flash-messages mb-6" role="status">
+                {% for category, message in messages %}
+                <div class="alert alert-{{ category }} animate-fade-in-up">
+                    <svg class="w-5 h-5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        {% if category == 'success' %}
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                            d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+                        {% elif category == 'error' %}
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                            d="M10 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2m-2 2l-2-2m2 2l2 2m-2 2l-2-2m2 2l2 2m-2 2l-2-2m2 2l2 2m-2 2l-2-2m2 2l2 2m-2 2l-2-2m2 2l2 2m-2 2l-2-2m2 2l2 2" />
+                        {% else %}
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                            d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                        {% endif %}
+                    </svg>
+                    <span>{{ message }}</span>
+                </div>
+                {% endfor %}
+            </div>
+            {% endif %}
+            {% endwith %}
+
+            {% block content %}{% endblock %}
+        </div>
+    </main>
+
+    {% include "footer.html" %}
+
+    {% block scripts %}
+    {{ Assets.js("assets/js/page.js") }}
+    {% endblock %}
+
+    {% include "components/snackbar.html" %}
+    {% include "components/notifications.html" %}
+    {{ Plugins.scripts }}
+    {{ Configs.theme_footer }}
+    {% block tail %}{% endblock %}
+</body>
+
+</html>

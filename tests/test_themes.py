@@ -12,7 +12,13 @@ from werkzeug.test import Client
 
 from CTFd.config import TestingConfig
 from CTFd.utils import get_config, set_config
-from tests.helpers import create_ctfd, destroy_ctfd, gen_user, login_as_user
+from tests.helpers import (
+    create_ctfd,
+    destroy_ctfd,
+    gen_challenge,
+    gen_user,
+    login_as_user,
+)
 
 
 def test_themes_run_in_sandbox():
@@ -258,3 +264,217 @@ def test_theme_template_disallow_loading_admin_templates():
                 os.path.join(app.root_path, "themes", "foo_disallow"),
                 ignore_errors=True,
             )
+
+
+def test_ssi_theme_pages_render():
+    app = create_ctfd(ctf_theme="ssi_ctf")
+    with app.app_context():
+        with app.test_client() as client:
+            for path in ("/login", "/register"):
+                response = client.get(path)
+                assert response.status_code == 200, (
+                    f"{path} redirected to {response.location}"
+                )
+                assert b"/themes/ssi_ctf/static/style.css" in response.data
+                assert b'data-bs-theme="dark"' in response.data
+
+        with login_as_user(app, "admin") as client:
+            for path in ("/challenges", "/scoreboard"):
+                response = client.get(path)
+                assert response.status_code == 200, (
+                    f"{path} redirected to {response.location}"
+                )
+
+            favicon = client.get("/themes/ssi_ctf/static/favicon.svg")
+            assert favicon.status_code == 200
+            stylesheet = client.get("/themes/ssi_ctf/static/style.css")
+            assert stylesheet.status_code == 200
+            assert b"--color-background" in stylesheet.data
+            assert b".hero-seal svg" in stylesheet.data
+            assert b"#challenge-window .modal-content" in stylesheet.data
+    destroy_ctfd(app)
+
+
+def test_ssi_theme_login_submits_session_nonce():
+    app = create_ctfd(ctf_theme="ssi_ctf")
+    with app.app_context():
+        with app.test_client() as client:
+            response = client.get("/login")
+            with client.session_transaction() as sess:
+                nonce = sess["nonce"]
+
+            assert f'name="nonce" value="{nonce}"'.encode() in response.data
+
+            response = client.post(
+                "/login",
+                data={"name": "admin", "password": "password", "nonce": nonce},
+            )
+            assert response.status_code == 302
+            assert response.location.startswith("/challenges")
+    destroy_ctfd(app)
+
+
+def test_ssi_theme_logout_link_logs_out_user():
+    app = create_ctfd(ctf_theme="ssi_ctf")
+    with app.app_context():
+        with login_as_user(app, "admin") as client:
+            response = client.get("/challenges")
+            assert response.status_code == 200
+            assert b'href="/logout"' in response.data
+
+            response = client.get("/logout")
+            assert response.status_code == 302
+
+            response = client.get("/challenges")
+            assert response.status_code == 302
+            assert response.location.startswith("/login")
+    destroy_ctfd(app)
+
+
+def test_ssi_theme_settings_page_renders_user_context():
+    app = create_ctfd(ctf_theme="ssi_ctf")
+    with app.app_context():
+        with login_as_user(app, "admin") as client:
+            response = client.get("/settings")
+
+        assert response.status_code == 200
+        assert b'value="admin"' in response.data
+        assert b'value="admin@examplectf.com"' in response.data
+    destroy_ctfd(app)
+
+
+def test_challenge_importer_repairs_partial_import_without_duplicates(tmp_path):
+    from CTFd.models import ChallengeFiles, Challenges, Flags, Hints
+    from import_challenges import create_challenge_from_yml
+
+    class ImportTestingConfig(TestingConfig):
+        SQLALCHEMY_ENGINE_OPTIONS = {}
+
+    app = create_ctfd(config=ImportTestingConfig, enable_plugins=True)
+    with app.app_context():
+        challenge = Challenges(
+            name="Importer recovery test",
+            description="",
+            value=100,
+            category="Testing",
+            type="standard",
+            state="visible",
+        )
+        app.db.session.add(challenge)
+        app.db.session.commit()
+        challenge_id = challenge.id
+
+    challenge_yml = tmp_path / "challenge.yml"
+    challenge_yml.write_text(
+        """
+name: "Importer recovery test"
+category: "Testing"
+description: "A challenge with missing imported data"
+value: 100
+type: standard
+state: visible
+flags:
+  - type: campus_hmac
+    content: "importer-secret"
+    data: "importer-key"
+hints:
+  - content: "Import recovery hint"
+    cost: 5
+files:
+  - test.txt
+""".strip()
+    )
+
+    assert create_challenge_from_yml(app, challenge_yml) == challenge_id
+    assert create_challenge_from_yml(app, challenge_yml) is None
+
+    with app.app_context():
+        assert Flags.query.filter_by(challenge_id=challenge_id).count() == 1
+        assert Hints.query.filter_by(challenge_id=challenge_id).count() == 1
+        assert ChallengeFiles.query.filter_by(challenge_id=challenge_id).count() == 1
+    destroy_ctfd(app)
+
+
+def test_ssi_download_links_resolve_registered_routes():
+    from CTFd.models import Flags
+
+    class PluginTestingConfig(TestingConfig):
+        SQLALCHEMY_ENGINE_OPTIONS = {}
+
+    app = create_ctfd(config=PluginTestingConfig, enable_plugins=True)
+    with app.app_context():
+        challenge = gen_challenge(app.db)
+        challenge_id = challenge.id
+        flag = Flags(
+            challenge_id=challenge_id,
+            type="campus_hmac",
+            content="download-link-test",
+            data="rsa_sign",
+        )
+        app.db.session.add(flag)
+        app.db.session.commit()
+
+        with login_as_user(app, "admin") as client:
+            for kind, expected_urls in (
+                (
+                    "rsa_sign",
+                    (
+                        f"/campus/rsa_sign/{challenge_id}/mensaje_1.txt",
+                        f"/campus/rsa_sign/{challenge_id}/firma_4.bin",
+                    ),
+                ),
+                (
+                    "gpg_asym",
+                    (
+                        f"/campus/gpg_asym/{challenge_id}/clave_publica.asc",
+                        f"/campus/gpg_asym/{challenge_id}/mensaje_cifrado.gpg",
+                    ),
+                ),
+            ):
+                stored_flag = Flags.query.filter_by(
+                    challenge_id=challenge_id, content="download-link-test"
+                ).first()
+                stored_flag.data = kind
+                app.db.session.commit()
+                response = client.get(f"/api/v1/challenges/{challenge_id}")
+                assert response.status_code == 200
+                view = response.get_json()["data"]["view"]
+                for url in expected_urls:
+                    assert url in view
+    destroy_ctfd(app)
+
+
+def test_ssi_download_filename_includes_requesting_username():
+    from types import SimpleNamespace
+    from unittest.mock import patch
+
+    from flask import Flask, Response
+    from werkzeug.http import parse_options_header
+
+    from CTFd.plugins.plugins_ssi import prefix_download_filename
+
+    app = Flask("ssi-download-filename-test")
+    with app.test_request_context():
+        response = Response()
+        response.headers["Content-Disposition"] = 'attachment; filename="documento.enc"'
+        user = SimpleNamespace(name="jose", id=17)
+        with patch("CTFd.plugins.plugins_ssi.get_current_user", return_value=user):
+            response = prefix_download_filename(response)
+
+        _, options = parse_options_header(response.headers["Content-Disposition"])
+        assert options["filename"] == "documento-jose.enc"
+
+
+def test_ssi_theme_challenge_api_returns_modal_view():
+    app = create_ctfd(ctf_theme="ssi_ctf")
+    with app.app_context():
+        challenge = gen_challenge(app.db)
+        challenge_id = challenge.id
+        with login_as_user(app, "admin") as client:
+            response = client.get(f"/api/v1/challenges/{challenge_id}")
+
+        assert response.status_code == 200
+        view = response.get_json()["data"]["view"]
+        assert 'x-data="Challenge"' in view
+        assert "<!DOCTYPE html>" not in view
+    destroy_ctfd(app)

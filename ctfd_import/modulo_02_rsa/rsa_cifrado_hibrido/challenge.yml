@@ -1,0 +1,40 @@
+name: "Cifrado hibrido RSA + AES"
+category: "Criptografía"
+description: |
+  Escenario realista: una imagen se cifro con **AES-256-CBC** y la clave AES se
+  protegio con **RSA-OAEP (SHA-256)**.
+
+  - `key.bin.enc` — clave AES-256 cifrada con RSA
+  - `archivo_secreto.enc` — imagen BMP cifrada con AES-256-CBC
+  - `iv.hex` — IV de AES
+  - `private_key.pem` — clave privada RSA
+
+  Pasos:
+
+  ```bash
+  openssl pkeyutl -decrypt -inkey private_key.pem \
+    -in key.bin.enc -out key.bin \
+    -pkeyopt rsa_padding_mode:oaep \
+    -pkeyopt rsa_oaep_md:sha256 \
+    -pkeyopt rsa_mgf1_md:sha256
+
+  KEYHEX=$(xxd -p -c 256 key.bin)
+  openssl enc -d -aes-256-cbc -K "$KEYHEX" -iv $(cat iv.hex) \
+    -in archivo_secreto.enc -out imagen.bmp
+
+  strings imagen.bmp | grep SSI-CTF
+  ```
+value: 175
+type: standard
+state: visible
+flags:
+  - type: "campus_hmac"
+    content: "rsa-hybrid-2026-secret"
+    data: "rsa_hybrid"
+hints:
+  - content: "xxd -p -c 256 key.bin genera el hexadecimal que espera -K."
+    cost: 20
+files: []
+tags:
+  - modulo_02_rsa
+  - rsa_cifrado_hibrido

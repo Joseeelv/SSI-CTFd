@@ -95,6 +95,8 @@ class UserList(Resource):
                         "bracket": "bracket",
                         "affiliation": "affiliation",
                         "email": "email",
+                        "website": "website",
+                        "campus_id": "campus_id",
                     },
                 ),
                 None,

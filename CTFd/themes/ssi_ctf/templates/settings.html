@@ -1,0 +1,67 @@
+{% extends "base.html" %}
+
+{% block title %}Configuración - {{ config.ctf_name() }}{% endblock %}
+
+{% block content %}
+<div class="max-w-2xl mx-auto animate-fade-in-up">
+    <div class="mb-8">
+        <h1 class="text-3xl font-bold glitch" data-text="Configuración">Configuración</h1>
+        <p class="text-muted-foreground mt-2">Gestiona tu cuenta y preferencias</p>
+    </div>
+
+    <div class="card mb-8">
+        <div class="card-header">
+            <h2 class="card-title">Perfil</h2>
+        </div>
+        <form method="POST" class="space-y-5">
+            <input type="hidden" name="nonce" value="{{ Session.nonce }}">
+
+            <div class="form-group">
+                <label class="form-label" for="name">Nombre de Usuario</label>
+                <input type="text" id="name" name="name" class="form-input" value="{{ name }}" required>
+            </div>
+
+            <div class="form-group">
+                <label class="form-label" for="email">Email</label>
+                <input type="email" id="email" name="email" class="form-input" value="{{ email }}" required>
+            </div>
+
+            <div class="form-group">
+                <label class="form-label" for="website">Sitio Web</label>
+                <input type="url" id="website" name="website" class="form-input" value="{{ website or '' }}"
+                    placeholder="https://tusitio.com">
+            </div>
+
+            <button type="submit" class="btn btn-primary">Actualizar Perfil</button>
+        </form>
+    </div>
+
+    <div class="card mb-8">
+        <div class="card-header">
+            <h2 class="card-title">Cambiar Contraseña</h2>
+        </div>
+        <form method="POST" class="space-y-5">
+            <input type="hidden" name="nonce" value="{{ Session.nonce }}">
+            <input type="hidden" name="password" value="1">
+
+            <div class="form-group">
+                <label class="form-label" for="current_password">Contraseña Actual</label>
+                <input type="password" id="current_password" name="current_password" class="form-input" required>
+            </div>
+
+            <div class="form-group">
+                <label class="form-label" for="new_password">Nueva Contraseña</label>
+                <input type="password" id="new_password" name="new_password" class="form-input" required minlength="8">
+            </div>
+
+            <div class="form-group">
+                <label class="form-label" for="confirm_password">Confirmar Nueva Contraseña</label>
+                <input type="password" id="confirm_password" name="confirm_password" class="form-input" required>
+            </div>
+
+            <button type="submit" class="btn btn-primary">Cambiar Contraseña</button>
+        </form>
+    </div>
+
+</div>
+{% endblock %}

@@ -37,6 +37,16 @@ class UserSchema(ma.ModelSchema):
             validate.Length(min=1, max=128, error="Emails must not be empty"),
         ],
     )
+    campus_id = field_for(
+        Users,
+        "campus_id",
+        allow_none=True,
+        validate=[
+            validate.Length(
+                min=1, max=128, error="Campus ID must not be empty if provided"
+            )
+        ],
+    )
     website = field_for(
         Users,
         "website",
@@ -373,6 +383,7 @@ class UserSchema(ma.ModelSchema):
             "oauth_id",
             "fields",
             "team_id",
+            "campus_id",
         ],
         "self": [
             "website",
@@ -387,6 +398,7 @@ class UserSchema(ma.ModelSchema):
             "password",
             "fields",
             "team_id",
+            "campus_id",
         ],
         "admin": [
             "website",
@@ -408,6 +420,7 @@ class UserSchema(ma.ModelSchema):
             "change_password",
             "fields",
             "team_id",
+            "campus_id",
         ],
     }
 

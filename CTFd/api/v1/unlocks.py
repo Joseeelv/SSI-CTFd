@@ -168,19 +168,8 @@ class UnlockList(Resource):
                 if not unlock_ids >= prereqs:
                     abort(403)
 
-            # We should use the team's score if in teams mode
-            # user.account gives the appropriate account based on team mode
-            # Use get_score with admin to get the account's full score value
-            if target.cost > user.account.get_score(admin=True):
-                return (
-                    {
-                        "success": False,
-                        "errors": {
-                            "score": "You do not have enough points to unlock this hint"
-                        },
-                    },
-                    400,
-                )
+            # El coste se descuenta como award negativo (ver mas abajo), asi que
+            # se permite desbloquear aunque el saldo actual sea menor.
 
             schema = UnlockSchema()
             response = schema.load(req, session=db.session)

@@ -1,0 +1,26 @@
+{
+    "name": "SSI CTF",
+    "version": "1.0.0",
+    "author": "SSI CTF Team",
+    "description": "Tema oscuro de inspiración atlántica para SSI CTF, Universidad de Cádiz",
+    "license": "MIT",
+    "templates": {
+        "base": "base.html",
+        "challenge": "challenge.html",
+        "challenges": "challenges.html",
+        "scoreboard": "scoreboard.html",
+        "login": "login.html",
+        "register": "register.html",
+        "settings": "settings.html",
+        "profile": "profile.html",
+        "teams": "teams.html"
+    },
+    "static": {
+        "css": ["style.css"],
+        "js": []
+    },
+    "assets": {
+        "favicon": "favicon.svg",
+        "logo": "logo.svg"
+    }
+}

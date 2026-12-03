@@ -71,7 +71,7 @@ def test_hint_team_unlock():
 
 
 def test_hint_team_unlocking_without_points():
-    """Test that teams cannot enter negative point valuations from unlocking hints"""
+    """Teams can unlock hints without points; the cost is deducted from the score"""
     app = create_ctfd(user_mode="teams")
     with app.app_context():
         user = gen_user(app.db)
@@ -91,11 +91,12 @@ def test_hint_team_unlocking_without_points():
 
             # Attempt to unlock the hint
             r = client.post("/api/v1/unlocks", json={"target": 1, "type": "hints"})
-            assert r.status_code == 400
-            assert (
-                r.get_json()["errors"]["score"]
-                == "You do not have enough points to unlock this hint"
-            )
+            assert r.status_code == 200
+            assert r.get_json()["success"] is True
+
+            # Verify the negative award
+            standings = get_standings()
+            assert standings[0].score == -1
     destroy_ctfd(app)
 
 

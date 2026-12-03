@@ -87,9 +87,20 @@ CTFd/plugins/*
 !CTFd/plugins/dynamic_challenges/
 !CTFd/plugins/flags/
 !CTFd/plugins/*.py
+!CTFd/plugins/plugins_ssi/
+!CTFd/plugins/plugins_ssi/**
 
 # non-default themes
 CTFd/themes/*
 !CTFd/themes/admin/
 !CTFd/themes/core/
 !CTFd/themes/core-deprecated/
+!CTFd/themes/ssi_ctf/
+!CTFd/themes/ssi_ctf/**
+
+# local user import data (test credentials)
+users.csv
+users-ssi.csv
+
+# negated plugin dirs re-include bytecode
+CTFd/plugins/plugins_ssi/**/__pycache__/

@@ -1,0 +1,237 @@
+<nav class="navbar" role="navigation" aria-label="Navegación principal">
+    <div class="navbar-inner">
+        <a href="{{ url_for('challenges.listing') }}" class="navbar-brand glitch" aria-label="SSI CTF - Inicio"
+            data-text="SSI CTF">
+            <span>SSI CTF</span>
+        </a>
+
+        <!-- Mobile menu button -->
+        <button class="navbar-toggle" aria-expanded="false" aria-controls="navbar-menu" aria-label="Abrir menú">
+            <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16" />
+            </svg>
+        </button>
+
+        <ul id="navbar-menu" class="navbar-nav" role="menubar">
+            {% if authed() %}
+            <li role="none">
+                <a href="{{ url_for('challenges.listing') }}"
+                    class="nav-link {% if request.endpoint == 'challenges.listing' %}active{% endif %}" role="menuitem">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                            d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" />
+                    </svg>
+                    Retos
+                </a>
+            </li>
+            <li role="none">
+                <a href="{{ url_for('scoreboard.listing') }}"
+                    class="nav-link {% if request.endpoint == 'scoreboard.listing' %}active{% endif %}" role="menuitem">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                            d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
+                    </svg>
+                    Puntuaciones
+                </a>
+            </li>
+            {% if is_admin() %}
+            <li role="none">
+                <a href="{{ url_for('admin.view') }}" class="nav-link" role="menuitem">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                            d="M10 20l4-16m4 4l4 4-4 4M6 16l-4-4 4-4" />
+                    </svg>
+                    Admin
+                </a>
+            </li>
+            {% endif %}
+            <!-- <li role="none">
+                <a href="{{ url_for('views.settings') }}" class="nav-link" role="menuitem">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                            d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.572c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-1.066 2.572c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                            d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                    </svg>
+                    Configuración
+                </a>
+            </li> -->
+            {% else %}
+            <li role="none">
+                <a href="{{ url_for('challenges.listing') }}" class="nav-link" role="menuitem">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                            d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" />
+                    </svg>
+                    Retos
+                </a>
+            </li>
+            <li role="none">
+                <a href="{{ url_for('scoreboard.listing') }}" class="nav-link" role="menuitem">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                            d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
+                    </svg>
+                    Puntuaciones
+                </a>
+            </li>
+            {% endif %}
+
+            {% if authed() %}
+            {% set user = get_current_user_attrs() %}
+            <li role="none">
+                <div class="dropdown">
+                    <button class="nav-link flex items-center gap-2 dropdown-trigger" aria-expanded="false"
+                        aria-haspopup="true" aria-controls="user-dropdown" id="user-dropdown-trigger">
+                        <div class="w-8 h-8 rounded-full bg-primary flex items-center justify-center text-on-primary font-bold text-sm"
+                            aria-hidden="true">
+                            {{ user.name[0].upper() }}
+                        </div>
+                        <span class="hidden sm:block">{{ user.name }}</span>
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
+                        </svg>
+                    </button>
+                    <div id="user-dropdown" class="dropdown-menu" role="menu" aria-labelledby="user-dropdown-trigger">
+                        <a href="{{ url_for('views.settings') }}"
+                            class="block px-4 py-2 text-sm text-foreground hover:bg-muted"
+                            role="menuitem">Configuración</a>
+                        <hr class="border-border my-1" role="separator">
+                        <a href="{{ url_for('auth.logout') }}"
+                            class="block px-4 py-2 text-sm text-destructive hover:bg-muted" role="menuitem">Cerrar
+                            sesión</a>
+                    </div>
+                </div>
+            </li>
+            {% else %}
+            <li role="none">
+                <a href="{{ url_for('auth.login') }}" class="btn btn-primary btn-sm" role="menuitem">
+                    Iniciar sesión
+                </a>
+            </li>
+            <li role="none">
+                <a href="{{ url_for('auth.register') }}" class="btn btn-ghost btn-sm" role="menuitem">
+                    Registrarse
+                </a>
+            </li>
+            {% endif %}
+        </ul>
+    </div>
+</nav>
+
+<script>
+    document.addEventListener('DOMContentLoaded',() => {
+        // Mobile menu toggle
+        const toggle=document.querySelector('.navbar-toggle');
+        const menu=document.getElementById('navbar-menu');
+
+        if(toggle&&menu) {
+            toggle.addEventListener('click',() => {
+                const expanded=toggle.getAttribute('aria-expanded')==='true';
+                const isExpanded=!expanded;
+                toggle.setAttribute('aria-expanded',String(isExpanded));
+                toggle.setAttribute('aria-label',isExpanded? 'Cerrar menú':'Abrir menú');
+                menu.classList.toggle('navbar-nav--open',isExpanded);
+            });
+        }
+
+        // Dropdown menu
+        const dropdowns=document.querySelectorAll('.dropdown');
+        dropdowns.forEach(dropdown => {
+            const btn=dropdown.querySelector('.dropdown-trigger');
+            const menu=dropdown.querySelector('.dropdown-menu');
+
+            if(!btn||!menu) return;
+
+            // Toggle dropdown
+            btn.addEventListener('click',(e) => {
+                e.stopPropagation();
+                const expanded=btn.getAttribute('aria-expanded')==='true';
+                const isExpanded=!expanded;
+
+                // Close other dropdowns
+                dropdowns.forEach(d => {
+                    if(d!==dropdown) {
+                        const otherBtn=d.querySelector('.dropdown-trigger');
+                        const otherMenu=d.querySelector('.dropdown-menu');
+                        if(otherBtn) otherBtn.setAttribute('aria-expanded','false');
+                        if(otherMenu) otherMenu.classList.remove('is-open');
+                    }
+                });
+
+                btn.setAttribute('aria-expanded',String(isExpanded));
+                menu.classList.toggle('is-open',isExpanded);
+            });
+
+            // Keyboard navigation for dropdown
+            btn.addEventListener('keydown',(e) => {
+                if(e.key==='Escape') {
+                    btn.setAttribute('aria-expanded','false');
+                    menu.classList.remove('is-open');
+                    btn.focus();
+                } else if(e.key==='ArrowDown'&&btn.getAttribute('aria-expanded')==='false') {
+                    e.preventDefault();
+                    btn.click();
+                    const firstItem=menu.querySelector('[role="menuitem"]');
+                    if(firstItem) firstItem.focus();
+                }
+            });
+
+            // Keyboard navigation inside dropdown
+            menu.addEventListener('keydown',(e) => {
+                const items=menu.querySelectorAll('[role="menuitem"]');
+                const currentIndex=Array.from(items).findIndex(item => item===document.activeElement);
+
+                if(e.key==='ArrowDown') {
+                    e.preventDefault();
+                    const nextIndex=(currentIndex+1)%items.length;
+                    items[nextIndex].focus();
+                } else if(e.key==='ArrowUp') {
+                    e.preventDefault();
+                    const prevIndex=(currentIndex-1+items.length)%items.length;
+                    items[prevIndex].focus();
+                } else if(e.key==='Escape') {
+                    btn.setAttribute('aria-expanded','false');
+                    menu.classList.remove('is-open');
+                    btn.focus();
+                } else if(e.key==='Home') {
+                    e.preventDefault();
+                    items[0].focus();
+                } else if(e.key==='End') {
+                    e.preventDefault();
+                    items[items.length-1].focus();
+                }
+            });
+        });
+
+        // Close dropdowns on outside click
+        document.addEventListener('click',(e) => {
+            dropdowns.forEach(dropdown => {
+                const menu=dropdown.querySelector('.dropdown-menu');
+                const btn=dropdown.querySelector('.dropdown-trigger');
+                if(menu&&!dropdown.contains(e.target)) {
+                    menu.classList.remove('is-open');
+                    if(btn) btn.setAttribute('aria-expanded','false');
+                }
+            });
+
+            // Close mobile menu on outside click
+            if(toggle&&menu&&!toggle.contains(e.target)&&!menu.contains(e.target)) {
+                toggle.setAttribute('aria-expanded','false');
+                toggle.setAttribute('aria-label','Abrir menú');
+                menu.classList.remove('navbar-nav--open');
+            }
+        });
+
+        // Close mobile menu on link click
+        menu?.querySelectorAll('a, .dropdown-menu button[type="submit"]').forEach(link => {
+            link.addEventListener('click',() => {
+                if(window.innerWidth<=768) {
+                    toggle.setAttribute('aria-expanded','false');
+                    toggle.setAttribute('aria-label','Abrir menú');
+                    menu.classList.remove('navbar-nav--open');
+                }
+            });
+        });
+    });
+</script>

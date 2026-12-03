@@ -1,0 +1,35 @@
+name: "AES-ECB"
+category: "Criptografía"
+description: |
+  Se ha cifrado **el mismo mensaje personalizado** con AES-128 en dos modos:
+  `mensaje_ecb.enc` y `mensaje_cbc.enc`. La clave esta en `clave.hex` y el IV de
+  CBC en `iv.hex`.
+
+  Tareas:
+
+  1. Descifra ambos ficheros y comprueba que el texto es identico.
+  2. Examina los bloques de 16 bytes del ciphertext: en ECB se repiten porque el
+     modo es determinista; en CBC no.
+  3. La flag esta dentro del mensaje descifrado.
+
+  ```bash
+  openssl enc -d -aes-128-ecb -K $(cat clave.hex) \
+    -in mensaje_ecb.enc -out ecb.txt
+  openssl enc -d -aes-128-cbc -K $(cat clave.hex) -iv $(cat iv.hex) \
+    -in mensaje_cbc.enc -out cbc.txt
+  cat ecb.txt cbc.txt
+  ```
+value: 100
+type: standard
+state: visible
+flags:
+  - type: "campus_hmac"
+    content: "aes-ecb-2026-secret"
+    data: "aes_ecb"
+hints:
+  - content: "En ECB cada bloque de 16 bytes se cifra igual: busca bloques de ciphertext repetidos."
+    cost: 10
+files: []
+tags:
+  - modulo_01_aes
+  - aes_ecb_patrones

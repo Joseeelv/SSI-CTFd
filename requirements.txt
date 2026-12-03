@@ -146,6 +146,8 @@ pytz==2025.2
     # via
     #   flask-babel
     #   flask-restx
+pyyaml==6.0.3
+    # via ctfd
 redis==4.5.5
     # via ctfd
 referencing==0.36.2

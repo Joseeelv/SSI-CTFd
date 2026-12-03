@@ -63,7 +63,7 @@ def test_api_hint_visibility_ctftime():
 
 
 def test_api_hint_locked():
-    """Can the users unlock /api/v1/hints/<hint_id> if they don't have enough points"""
+    """Hints can be unlocked without points; the cost is deducted from the score"""
     app = create_ctfd()
     with app.app_context():
         chal = gen_challenge(app.db)
@@ -73,7 +73,7 @@ def test_api_hint_locked():
         r = client.get("/api/v1/hints/1")
         assert r.status_code == 200
         r = client.post("/api/v1/unlocks", json={"target": 1, "type": "hints"})
-        assert r.status_code == 400
+        assert r.status_code == 200
     destroy_ctfd(app)
 
 

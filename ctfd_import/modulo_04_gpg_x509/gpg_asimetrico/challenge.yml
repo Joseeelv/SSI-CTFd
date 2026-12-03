@@ -1,0 +1,32 @@
+name: "GPG asimetrico"
+category: "Criptografía"
+description: |
+  Tienes la clave publica del laboratorio, un mensaje, su firma detached y una
+  version cifrada. Tambien se incluye la clave privada (sin passphrase) para el
+  escenario de descifrado.
+
+  ```bash
+  export GNUPGHOME=$(mktemp -d)
+
+  gpg --import clave_publica.asc
+  gpg --verify firma.asc mensaje.txt
+
+  gpg --import clave_privada.asc
+  gpg --decrypt mensaje_cifrado.gpg
+  ```
+
+  Debe aparecer `Good signature` y el mensaje con tu flag personalizada.
+value: 150
+type: standard
+state: visible
+flags:
+  - type: "campus_hmac"
+    content: "gpg-asym-2026-secret"
+    data: "gpg_asym"
+hints:
+  - content: "gpg --verify necesita la clave publica importada en el llavero."
+    cost: 15
+files: []
+tags:
+  - modulo_04_gpg_x509
+  - gpg_asimetrico

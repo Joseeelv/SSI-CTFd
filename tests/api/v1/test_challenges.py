@@ -3,6 +3,7 @@
 import datetime
 from unittest.mock import patch
 
+from flask import render_template
 from freezegun import freeze_time
 from sqlalchemy.exc import IntegrityError
 
@@ -510,6 +511,29 @@ def test_api_challenge_get_visibility_public():
             set_config("challenge_visibility", "private")
             r = client.get("/api/v1/challenges/1", json="")
             assert r.status_code == 403
+    destroy_ctfd(app)
+
+
+def test_challenge_view_serializes_unlimited_attempts():
+    app = create_ctfd()
+    with app.app_context():
+        challenge = gen_challenge(app.db, max_attempts=None)
+        with app.test_request_context():
+            view = render_template(
+                "challenge.html",
+                solves=0,
+                solved_by_me=False,
+                files=[],
+                tags=[],
+                hints=[],
+                rating=None,
+                ratings=None,
+                max_attempts=None,
+                attempts=0,
+                challenge=challenge,
+            )
+        assert "max_attempts = null;" in view
+
     destroy_ctfd(app)
 
 

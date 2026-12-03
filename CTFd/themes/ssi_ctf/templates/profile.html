@@ -1,0 +1,71 @@
+{% extends "base.html" %}
+
+{% block title %}{{ user.name }} - {{ config.ctf_name() }}{% endblock %}
+
+{% block content %}
+<div class="max-w-2xl mx-auto animate-fade-in-up">
+    <!-- Profile Header -->
+    <div class="card mb-8">
+        <div class="flex flex-col md:flex-row items-center md:items-start gap-8 p-8">
+            <div class="w-32 h-32 rounded-xl bg-primary/20 flex items-center justify-center text-primary font-bold text-4xl flex-shrink-0">
+                {{ user.name[0].upper() }}
+            </div>
+            <div class="flex-1 text-center md:text-left">
+                <h1 class="text-3xl font-bold mb-2">{{ user.name }}</h1>
+                <p class="text-muted-foreground">{{ user.email }}</p>
+                <div class="flex flex-wrap items-center justify-center md:justify-start gap-4 mt-4">
+                    <span class="badge badge-primary">Score: {{ user.get_score() }}</span>
+                    <span class="badge badge-info">{{ user.solves.count() }} resueltos</span>
+                    {% if user.team %}
+                        <span class="badge badge-success">Equipo: {{ user.team.name }}</span>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Solves -->
+    <div class="card">
+        <div class="card-header">
+            <h2 class="card-title">Retos Resueltos ({{ user.solves.count() }})</h2>
+        </div>
+        {% if user.solves.count() > 0 %}
+        <div class="overflow-x-auto">
+            <table class="table">
+                <thead>
+                    <tr>
+                        <th>Reto</th>
+                        <th>Categoría</th>
+                        <th>Puntos</th>
+                        <th>Fecha</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for solve in user.solves %}
+                    <tr>
+                        <td>
+                            <a href="{{ url_for('views.challenge', challenge_id=solve.challenge.id) }}" class="text-primary hover:underline">
+                                {{ solve.challenge.name }}
+                            </a>
+                        </td>
+                        <td><span class="badge badge-primary">{{ solve.challenge.category }}</span></td>
+                        <td class="font-bold text-primary">{{ solve.challenge.value }}</td>
+                        <td>{{ solve.date | datetime }}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <div class="text-center py-12">
+            <svg class="w-16 h-16 mx-auto text-muted mb-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" />
+            </svg>
+            <h3 class="text-xl font-semibold mb-2">No has resuelto ningún reto aún</h3>
+            <p class="text-muted-foreground mb-4">¡Empieza a resolver retos para aparecer aquí!</p>
+            <a href="{{ url_for('views.challenges') }}" class="btn btn-primary">Ver Retos</a>
+        </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

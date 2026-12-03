@@ -1,0 +1,90 @@
+{% extends "base.html" %}
+
+{% block title %}Retos · {{ Configs.ctf_name }}{% endblock %}
+
+{% block content %}
+<section class="challenge-page">
+    {% include "components/errors.html" %}
+
+        <header class="challenge-hero">
+            <div class="hero-copy">
+                <p class="eyebrow"><span class="eyebrow-dot"></span> Asignatura · Seguridad en los Sistemas
+                    Informáticos</p>
+                <h1>Laboratorios de <span>prácticas.</span></h1>
+            </div>
+            <div class="hero-seal" aria-hidden="true">
+                <span class="seal-orbit"></span>
+                <!-- <svg viewBox="0 0 96 96" fill="none">
+                    <path d="M48 9 77 20v20c0 18-11.9 30.7-29 38-17.1-7.3-29-20-29-38V20L48 9Z" stroke="currentColor"
+                        stroke-width="1.5" />
+                    <path d="M30 48c4.3-5 8.7-5 13 0s8.7 5 13 0 8.7-5 13 0M34 59h28" stroke="currentColor"
+                        stroke-linecap="round" stroke-width="2" />
+                    <circle cx="48" cy="34" r="4" fill="currentColor" />
+                </svg> -->
+                <img src="{{ url_for('views.themes_beta', path='favicon.svg') }}" alt="SSI CTF"
+                    class="hero-logo" width="32" height="32" loading="lazy">
+            </div>
+        </header>
+
+        <div class="challenge-board" x-data="ChallengeBoard" @load-challenges.window="loadChallenges()"
+            @load-challenge.window="loadChallenge($event.detail)">
+            <div x-ref="challengeWindow" id="challenge-window" class="modal fade" tabindex="-1" role="dialog" x-data=""
+                x-html="$store.challenge.data.view"></div>
+
+            <div x-show="!loaded" class="board-loading" aria-live="polite">
+                <span class="loading-orbit" aria-hidden="true"></span>
+                <span>Cargando retos…</span>
+            </div>
+
+            <div x-show="loaded">
+                <template x-for="(category, index) in getCategories()" :key="category">
+                    <section class="challenge-category">
+                        <div class="category-heading">
+                            <span class="category-index" x-text="String(index + 1).padStart(2, '0')"></span>
+                            <h2 x-text="category"></h2>
+                            <span class="category-rule"></span>
+                        </div>
+
+                        <div class="challenge-grid">
+                            <template x-for="challenge in getChallenges(category)" :key="challenge.id">
+                                <button type="button" class="challenge-tile"
+                                    :class="{ 'is-solved': challenge.solved_by_me }" :value="challenge.id"
+                                    @click="loadChallenge(challenge.id)">
+                                    <span class="tile-topline">
+                                        <span class="tile-mark" aria-hidden="true">
+                                            <svg viewBox="0 0 24 24" fill="none">
+                                                <path d="M12 3 20 7v5c0 5-3.3 8-8 10-4.7-2-8-5-8-10V7l8-4Z"
+                                                    stroke="currentColor" stroke-width="1.5" />
+                                                <path d="M8 12h8M12 8v8" stroke="currentColor" stroke-linecap="round"
+                                                    stroke-width="1.5" />
+                                            </svg>
+                                        </span>
+                                        <span class="tile-value"><span x-text="challenge.value"></span> pts</span>
+                                    </span>
+                                    <span class="tile-title" x-text="challenge.name"></span>
+                                    <span class="tile-bottomline">
+                                        <span class="tile-category" x-text="category"></span>
+                                        <span class="tile-status" x-show="challenge.solved_by_me">RESUELTO</span>
+                                        <span class="tile-arrow" x-show="!challenge.solved_by_me"
+                                            aria-hidden="true">↗</span>
+                                    </span>
+                                </button>
+                            </template>
+                        </div>
+                    </section>
+                </template>
+
+                <template x-if="loaded && challenges.length === 0">
+                    <div class="empty-state">
+                        <h2>Aún no hay retos disponibles</h2>
+                        <p>Vuelve pronto; el laboratorio está preparando nuevos desafíos.</p>
+                    </div>
+                </template>
+            </div>
+        </div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+{{ Assets.js("assets/js/challenges.js") }}
+{% endblock %}
