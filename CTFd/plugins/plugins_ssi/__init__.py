@@ -1,11 +1,16 @@
 import base64
+import datetime
 import hashlib
 import hmac
+import io
 import os
 import random
+import struct
 import subprocess
 import tempfile
 import threading
+import zipfile
+from functools import lru_cache
 
 # Crypto
 from cryptography.hazmat.primitives import hashes, padding, serialization
@@ -240,6 +245,40 @@ X509_ARTIFACTS = [
     ("x509_key", "clave_privada.pem", "clave privada del certificado"),
 ]
 
+AES_WEAK_ARTIFACTS = [
+    (
+        "aes_weak_credenciales",
+        "credenciales.enc",
+        "AES-256 con contrasena de 4 digitos y modo desconocido",
+    ),
+]
+
+AES_ECB_BMP_ARTIFACTS = [
+    (
+        "aes_ecb_bmp_file",
+        "flag_ecb.bmp",
+        "BMP con la flag dibujada y cifrada en AES-256-ECB",
+    ),
+]
+
+RSA_COMMON_ARTIFACTS = [
+    ("rsa_common_pub1", "pub1.pem", "clave publica RSA con e=65537"),
+    ("rsa_common_pub2", "pub2.pem", "clave publica RSA con e=17"),
+    ("rsa_common_c1", "cipher1.bin", "flag cifrada con e=65537"),
+    ("rsa_common_c2", "cipher2.bin", "la misma flag cifrada con e=17"),
+]
+
+X509_SIGNED_ARTIFACTS = [
+    ("x509_signed_cert", "servidor.crt", "certificado autofirmado"),
+    ("x509_signed_zip", "mensajes.zip", "50 pares mensaje/firma"),
+]
+
+RSA_LOW_EXP_ARTIFACTS = [
+    ("rsa_low_exp_cert", "admin.crt", "certificado con clave RSA e=3"),
+    ("rsa_low_exp_key", "clave_sesion.enc", "clave AES cifrada con RSA sin padding"),
+    ("rsa_low_exp_data", "datos_secretos.enc", "flag cifrada con AES-256-OFB"),
+]
+
 
 def build_download_block(challenge) -> str:
     """HTML con los enlaces de descarga personalizados del reto.
@@ -285,6 +324,16 @@ def build_download_block(challenge) -> str:
         artifacts = GPG_ASYM_ARTIFACTS
     elif kind == "x509":
         artifacts = X509_ARTIFACTS
+    elif kind == "aes_weak_bruteforce":
+        artifacts = AES_WEAK_ARTIFACTS
+    elif kind == "aes_ecb_bmp":
+        artifacts = AES_ECB_BMP_ARTIFACTS
+    elif kind == "rsa_common_modulus":
+        artifacts = RSA_COMMON_ARTIFACTS
+    elif kind == "x509_signed_zip":
+        artifacts = X509_SIGNED_ARTIFACTS
+    elif kind == "rsa_low_exponent":
+        artifacts = RSA_LOW_EXP_ARTIFACTS
     else:
         artifacts = AES_ARTIFACTS + RSA_ARTIFACTS
 
@@ -2044,6 +2093,487 @@ def x509_key(challenge_id):
         mimetype="application/x-pem-file",
         headers={
             "Content-Disposition": 'attachment; filename="clave_privada.pem"',
+            "Cache-Control": "no-store",
+        },
+    )
+
+
+# ---------- Retos adicionales (practica 8) ----------
+def _challenge_secret(challenge_id: int):
+    user = get_current_user()
+    campus_id = get_campus_id(user)
+    if not campus_id:
+        abort(403)
+    flag = Flags.query.filter_by(
+        challenge_id=challenge_id, type="campus_hmac"
+    ).first_or_404()
+    return campus_id, flag.content
+
+
+@lru_cache(maxsize=128)
+def _rsa_private_key(
+    secret: str,
+    campus_id: str,
+    label: str,
+    bits: int = 2048,
+    public_exponent: int = 65537,
+):
+    from cryptography.hazmat.primitives.asymmetric import rsa as rsa_mod
+
+    seed = int.from_bytes(
+        hmac.new(
+            secret.encode(), f"{campus_id}:{label}".encode(), hashlib.sha256
+        ).digest(),
+        "big",
+    )
+    rng = random.Random(seed)
+    prime_bits = bits // 2
+    while True:
+        p = _random_prime(prime_bits, rng)
+        q = _random_prime(prime_bits, rng)
+        if p == q:
+            continue
+        phi = (p - 1) * (q - 1)
+        if phi % public_exponent == 0:
+            continue
+        d = pow(public_exponent, -1, phi)
+        return rsa_mod.RSAPrivateNumbers(
+            p,
+            q,
+            d,
+            d % (p - 1),
+            d % (q - 1),
+            pow(q, -1, p),
+            rsa_mod.RSAPublicNumbers(public_exponent, p * q),
+        ).private_key()
+
+
+def _self_signed_cert(private_key, common_name: str) -> bytes:
+    from cryptography import x509
+    from cryptography.x509.oid import NameOID
+
+    subject = issuer = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, common_name)])
+    now = datetime.datetime.now(datetime.timezone.utc)
+    cert = (
+        x509.CertificateBuilder()
+        .subject_name(subject)
+        .issuer_name(issuer)
+        .public_key(private_key.public_key())
+        .serial_number(x509.random_serial_number())
+        .not_valid_before(now - datetime.timedelta(days=1))
+        .not_valid_after(now + datetime.timedelta(days=365))
+        .add_extension(
+            x509.SubjectAlternativeName([x509.DNSName(common_name)]),
+            critical=False,
+        )
+        .sign(private_key, hashes.SHA256())
+    )
+    return cert.public_bytes(serialization.Encoding.PEM)
+
+
+def _rsa_public_pem(public_exponent: int, modulus: int) -> bytes:
+    from cryptography.hazmat.primitives.asymmetric import rsa as rsa_mod
+
+    public_key = rsa_mod.RSAPublicNumbers(public_exponent, modulus).public_key()
+    return public_key.public_bytes(
+        serialization.Encoding.PEM, serialization.PublicFormat.SubjectPublicKeyInfo
+    )
+
+
+# --- 1.3 AES debil: modo desconocido + contrasena de 4 digitos ---
+def _aes_weak_params(secret: str, campus_id: str):
+    modes = ("ecb", "cbc", "ofb")
+    mode = modes[derive(secret, campus_id, "aes-weak-mode", 1)[0] % len(modes)]
+    number = (
+        int.from_bytes(derive(secret, campus_id, "aes-weak-pass", 2), "big") % 10000
+    )
+    return mode, f"{number:04d}"
+
+
+@campus_bp.route("/aes_weak/<int:challenge_id>/credenciales.enc")
+@authed_only
+def aes_weak_credenciales(challenge_id):
+    campus_id, secret = _challenge_secret(challenge_id)
+    mode, password = _aes_weak_params(secret, campus_id)
+    plaintext = (
+        "Credenciales de produccion\n"
+        "Usuario: admin\n"
+        f"Flag: {build_campus_flag(secret, campus_id)}\n"
+    ).encode()
+    proc = subprocess.run(
+        [
+            "openssl",
+            "enc",
+            f"-aes-256-{mode}",
+            "-pbkdf2",
+            "-salt",
+            "-pass",
+            f"pass:{password}",
+        ],
+        input=plaintext,
+        capture_output=True,
+    )
+    if proc.returncode != 0:
+        abort(500, description="OpenSSL encryption failed")
+    return Response(
+        proc.stdout,
+        mimetype="application/octet-stream",
+        headers={
+            "Content-Disposition": 'attachment; filename="credenciales.enc"',
+            "Cache-Control": "no-store",
+        },
+    )
+
+
+# --- 1.4 AES-ECB sobre BMP ---
+# Fuente 5x7 sin antialias: cada pixel se escala a un bloque de 16x16, que es
+# exactamente un bloque AES. Asi el texto sigue siendo legible tras ECB.
+_ECB_FONT = {
+    "S": ("01110", "10001", "10000", "01110", "00001", "10001", "01110"),
+    "I": ("11111", "00100", "00100", "00100", "00100", "00100", "11111"),
+    "C": ("01110", "10001", "10000", "10000", "10000", "10001", "01110"),
+    "T": ("11111", "00100", "00100", "00100", "00100", "00100", "00100"),
+    "F": ("11111", "10000", "10000", "11110", "10000", "10000", "10000"),
+    "0": ("01110", "10001", "10011", "10101", "11001", "10001", "01110"),
+    "1": ("00100", "01100", "00100", "00100", "00100", "00100", "01110"),
+    "2": ("01110", "10001", "00001", "00010", "00100", "01000", "11111"),
+    "3": ("11111", "00010", "00100", "00010", "00001", "10001", "01110"),
+    "4": ("00010", "00110", "01010", "10010", "11111", "00010", "00010"),
+    "5": ("11111", "10000", "11110", "00001", "00001", "10001", "01110"),
+    "6": ("00110", "01000", "10000", "11110", "10001", "10001", "01110"),
+    "7": ("11111", "00001", "00010", "00100", "01000", "01000", "01000"),
+    "8": ("01110", "10001", "10001", "01110", "10001", "10001", "01110"),
+    "9": ("01110", "10001", "10001", "01111", "00001", "00010", "01100"),
+    "a": ("00000", "00000", "01110", "00001", "01111", "10001", "01111"),
+    "b": ("10000", "10000", "10110", "11001", "10001", "10001", "11110"),
+    "c": ("00000", "00000", "01110", "10000", "10000", "10001", "01110"),
+    "d": ("00001", "00001", "01101", "10011", "10001", "10001", "01111"),
+    "e": ("00000", "00000", "01110", "10001", "11111", "10000", "01110"),
+    "f": ("00110", "01001", "01000", "11100", "01000", "01000", "01000"),
+    "{": ("00010", "00100", "00100", "01000", "00100", "00100", "00010"),
+    "}": ("01000", "00100", "00100", "00010", "00100", "00100", "01000"),
+    "-": ("00000", "00000", "00000", "11111", "00000", "00000", "00000"),
+}
+
+
+def _aes_ecb_bmp_bytes(secret: str, campus_id: str) -> bytes:
+    flag = build_campus_flag(secret, campus_id)
+    scale = 16
+    margin = 16
+    glyph_width = 5
+    glyph_spacing = 1
+    width = len(flag) * (glyph_width + glyph_spacing) * scale + 2 * margin
+    width += (-width) % 16
+    height = 7 * scale + 2 * margin
+    height += (-height) % 16
+
+    pixels = bytearray(b"\xff" * (width * height * 3))
+    for index, char in enumerate(flag):
+        glyph = _ECB_FONT.get(char, _ECB_FONT["-"])
+        origin_x = margin + index * (glyph_width + glyph_spacing) * scale
+        origin_y = margin
+        for row, bits in enumerate(glyph):
+            for col, bit in enumerate(bits):
+                if bit != "1":
+                    continue
+                x0 = origin_x + col * scale
+                y0 = origin_y + row * scale
+                for y in range(y0, y0 + scale):
+                    start = (y * width + x0) * 3
+                    pixels[start : start + scale * 3] = b"\x00" * (scale * 3)
+
+    row_size = width * 3
+    body = bytearray()
+    for y in range(height - 1, -1, -1):
+        start = y * row_size
+        body.extend(pixels[start : start + row_size])
+
+    header = bytearray(54)
+    struct.pack_into("<2sIHHI", header, 0, b"BM", 54 + len(body), 0, 0, 54)
+    struct.pack_into(
+        "<IiiHHIIiiII",
+        header,
+        14,
+        40,
+        width,
+        height,
+        1,
+        24,
+        0,
+        len(body),
+        2835,
+        2835,
+        0,
+        0,
+    )
+
+    key = derive(secret, campus_id, "aes-ecb-bmp-key", 32)
+    encryptor = Cipher(algorithms.AES(key), modes.ECB()).encryptor()
+    encrypted = encryptor.update(bytes(body)) + encryptor.finalize()
+    struct.pack_into("<I", header, 2, 54 + len(encrypted))
+    struct.pack_into("<I", header, 34, len(encrypted))
+    return bytes(header) + encrypted
+
+
+@campus_bp.route("/aes_ecb_bmp/<int:challenge_id>/flag_ecb.bmp")
+@authed_only
+def aes_ecb_bmp_file(challenge_id):
+    campus_id, secret = _challenge_secret(challenge_id)
+    return Response(
+        _aes_ecb_bmp_bytes(secret, campus_id),
+        mimetype="image/bmp",
+        headers={
+            "Content-Disposition": 'attachment; filename="flag_ecb.bmp"',
+            "Cache-Control": "no-store",
+        },
+    )
+
+
+# --- 2.4 RSA con modulo comun ---
+@lru_cache(maxsize=128)
+def _rsa_common_params(secret: str, campus_id: str):
+    seed = int.from_bytes(
+        hmac.new(
+            secret.encode(), f"{campus_id}:rsa-common-seed".encode(), hashlib.sha256
+        ).digest(),
+        "big",
+    )
+    rng = random.Random(seed)
+    e1, e2 = 65537, 17
+    while True:
+        p = _random_prime(512, rng)
+        q = _random_prime(512, rng)
+        if p == q:
+            continue
+        phi = (p - 1) * (q - 1)
+        if phi % e1 == 0 or phi % e2 == 0:
+            continue
+        return p, q, p * q, e1, e2
+
+
+def _rsa_raw_encrypt(modulus: int, public_exponent: int, data: bytes) -> bytes:
+    message = int.from_bytes(data, "big")
+    ciphertext = pow(message, public_exponent, modulus)
+    return ciphertext.to_bytes((modulus.bit_length() + 7) // 8, "big")
+
+
+@campus_bp.route("/rsa_common/<int:challenge_id>/pub1.pem")
+@authed_only
+def rsa_common_pub1(challenge_id):
+    campus_id, secret = _challenge_secret(challenge_id)
+    _p, _q, modulus, e1, _e2 = _rsa_common_params(secret, campus_id)
+    return Response(
+        _rsa_public_pem(e1, modulus),
+        mimetype="application/x-pem-file",
+        headers={
+            "Content-Disposition": 'attachment; filename="pub1.pem"',
+            "Cache-Control": "no-store",
+        },
+    )
+
+
+@campus_bp.route("/rsa_common/<int:challenge_id>/pub2.pem")
+@authed_only
+def rsa_common_pub2(challenge_id):
+    campus_id, secret = _challenge_secret(challenge_id)
+    _p, _q, modulus, _e1, e2 = _rsa_common_params(secret, campus_id)
+    return Response(
+        _rsa_public_pem(e2, modulus),
+        mimetype="application/x-pem-file",
+        headers={
+            "Content-Disposition": 'attachment; filename="pub2.pem"',
+            "Cache-Control": "no-store",
+        },
+    )
+
+
+@campus_bp.route("/rsa_common/<int:challenge_id>/cipher1.bin")
+@authed_only
+def rsa_common_c1(challenge_id):
+    campus_id, secret = _challenge_secret(challenge_id)
+    _p, _q, modulus, e1, _e2 = _rsa_common_params(secret, campus_id)
+    flag = build_campus_flag(secret, campus_id).encode()
+    return Response(
+        _rsa_raw_encrypt(modulus, e1, flag),
+        mimetype="application/octet-stream",
+        headers={
+            "Content-Disposition": 'attachment; filename="cipher1.bin"',
+            "Cache-Control": "no-store",
+        },
+    )
+
+
+@campus_bp.route("/rsa_common/<int:challenge_id>/cipher2.bin")
+@authed_only
+def rsa_common_c2(challenge_id):
+    campus_id, secret = _challenge_secret(challenge_id)
+    _p, _q, modulus, _e1, e2 = _rsa_common_params(secret, campus_id)
+    flag = build_campus_flag(secret, campus_id).encode()
+    return Response(
+        _rsa_raw_encrypt(modulus, e2, flag),
+        mimetype="application/octet-stream",
+        headers={
+            "Content-Disposition": 'attachment; filename="cipher2.bin"',
+            "Cache-Control": "no-store",
+        },
+    )
+
+
+# --- 3.3 X.509 + 50 mensajes firmados ---
+@lru_cache(maxsize=128)
+def _x509_signing_material(secret: str, campus_id: str):
+    valid_key = _rsa_private_key(secret, campus_id, "x509-signing", 2048)
+    decoy_key = _rsa_private_key(secret, campus_id, "x509-decoy", 2048)
+    cert = _self_signed_cert(valid_key, "ctf.uca.es")
+    return valid_key, decoy_key, cert
+
+
+def _x509_signed_zip(secret: str, campus_id: str, valid_key, decoy_key) -> bytes:
+    flag = build_campus_flag(secret, campus_id)
+    valid_index = derive(secret, campus_id, "x509-valid-index", 1)[0] % 50 + 1
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as archive:
+        for index in range(1, 51):
+            if index == valid_index:
+                text = (
+                    f"Comunicado oficial {index}.\n"
+                    f"Participante: {campus_id}\n"
+                    f"Flag: {flag}\n"
+                )
+                signer = valid_key
+            else:
+                fake = hmac.new(
+                    secret.encode(),
+                    f"x509-fake-{index}-{campus_id}".encode(),
+                    hashlib.sha256,
+                ).hexdigest()[:16]
+                text = (
+                    f"Comunicado oficial {index}.\n"
+                    f"Participante: {campus_id}\n"
+                    f"Flag: SSI-CTF{{{fake}}}\n"
+                )
+                signer = decoy_key
+            message = text.encode()
+            signature = signer.sign(message, asym_padding.PKCS1v15(), hashes.SHA256())
+            archive.writestr(f"msg_{index:02d}.txt", message)
+            archive.writestr(f"msg_{index:02d}.sig", signature)
+        archive.writestr(
+            "LEEME.txt",
+            "Solo uno de los 50 mensajes esta firmado por la clave del "
+            "certificado servidor.crt.\n"
+            "Extrae la clave publica y verifica:\n"
+            "  openssl x509 -pubkey -noout -in servidor.crt > pub.pem\n"
+            "  for i in $(seq -w 1 50); do\n"
+            "    openssl dgst -sha256 -verify pub.pem \\\n"
+            '      -signature msg_$i.sig msg_$i.txt && echo "valido: msg_$i"\n'
+            "  done\n",
+        )
+    return buffer.getvalue()
+
+
+@campus_bp.route("/x509_signed/<int:challenge_id>/servidor.crt")
+@authed_only
+def x509_signed_cert(challenge_id):
+    campus_id, secret = _challenge_secret(challenge_id)
+    _valid_key, _decoy_key, cert = _x509_signing_material(secret, campus_id)
+    return Response(
+        cert,
+        mimetype="application/x-pem-file",
+        headers={
+            "Content-Disposition": 'attachment; filename="servidor.crt"',
+            "Cache-Control": "no-store",
+        },
+    )
+
+
+@campus_bp.route("/x509_signed/<int:challenge_id>/mensajes.zip")
+@authed_only
+def x509_signed_zip(challenge_id):
+    campus_id, secret = _challenge_secret(challenge_id)
+    valid_key, decoy_key, _cert = _x509_signing_material(secret, campus_id)
+    return Response(
+        _x509_signed_zip(secret, campus_id, valid_key, decoy_key),
+        mimetype="application/zip",
+        headers={
+            "Content-Disposition": 'attachment; filename="mensajes.zip"',
+            "Cache-Control": "no-store",
+        },
+    )
+
+
+# --- 3.4 RSA con exponente bajo e=3 ---
+@lru_cache(maxsize=128)
+def _rsa_low_exponent_material(secret: str, campus_id: str):
+    private_key = _rsa_private_key(secret, campus_id, "low-exponent", 2048, 3)
+    cert = _self_signed_cert(private_key, "admin.uca.es")
+    aes_key = derive(secret, campus_id, "low-exponent-aes-key", 16)
+    modulus = private_key.public_key().public_numbers().n
+    message = int.from_bytes(aes_key, "big")
+    ciphertext = pow(message, 3, modulus).to_bytes(
+        (modulus.bit_length() + 7) // 8, "big"
+    )
+    plaintext = f"Flag: {build_campus_flag(secret, campus_id)}\n".encode()
+    with tempfile.TemporaryDirectory() as tmpdir:
+        key_path = os.path.join(tmpdir, "key.bin")
+        with open(key_path, "wb") as handle:
+            handle.write(aes_key)
+        proc = subprocess.run(
+            [
+                "openssl",
+                "enc",
+                "-aes-256-ofb",
+                "-salt",
+                "-pass",
+                f"file:{key_path}",
+            ],
+            input=plaintext,
+            capture_output=True,
+        )
+    if proc.returncode != 0:
+        abort(500, description="OpenSSL encryption failed")
+    return cert, ciphertext, proc.stdout
+
+
+@campus_bp.route("/rsa_low_exp/<int:challenge_id>/admin.crt")
+@authed_only
+def rsa_low_exp_cert(challenge_id):
+    campus_id, secret = _challenge_secret(challenge_id)
+    cert, _ciphertext, _encrypted = _rsa_low_exponent_material(secret, campus_id)
+    return Response(
+        cert,
+        mimetype="application/x-pem-file",
+        headers={
+            "Content-Disposition": 'attachment; filename="admin.crt"',
+            "Cache-Control": "no-store",
+        },
+    )
+
+
+@campus_bp.route("/rsa_low_exp/<int:challenge_id>/clave_sesion.enc")
+@authed_only
+def rsa_low_exp_key(challenge_id):
+    campus_id, secret = _challenge_secret(challenge_id)
+    _cert, ciphertext, _encrypted = _rsa_low_exponent_material(secret, campus_id)
+    return Response(
+        ciphertext,
+        mimetype="application/octet-stream",
+        headers={
+            "Content-Disposition": 'attachment; filename="clave_sesion.enc"',
+            "Cache-Control": "no-store",
+        },
+    )
+
+
+@campus_bp.route("/rsa_low_exp/<int:challenge_id>/datos_secretos.enc")
+@authed_only
+def rsa_low_exp_data(challenge_id):
+    campus_id, secret = _challenge_secret(challenge_id)
+    _cert, _ciphertext, encrypted = _rsa_low_exponent_material(secret, campus_id)
+    return Response(
+        encrypted,
+        mimetype="application/octet-stream",
+        headers={
+            "Content-Disposition": 'attachment; filename="datos_secretos.enc"',
             "Cache-Control": "no-store",
         },
     )

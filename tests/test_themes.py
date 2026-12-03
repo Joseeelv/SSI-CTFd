@@ -405,6 +405,13 @@ def test_ssi_download_links_resolve_registered_routes():
     with app.app_context():
         challenge = gen_challenge(app.db)
         challenge_id = challenge.id
+        gen_user(
+            app.db,
+            name="links-user",
+            email="links@example.com",
+            password="password",
+            campus_id="12345",
+        )
         flag = Flags(
             challenge_id=challenge_id,
             type="campus_hmac",
@@ -414,7 +421,7 @@ def test_ssi_download_links_resolve_registered_routes():
         app.db.session.add(flag)
         app.db.session.commit()
 
-        with login_as_user(app, "admin") as client:
+        with login_as_user(app, "links-user") as client:
             for kind, expected_urls in (
                 (
                     "rsa_sign",
@@ -441,6 +448,73 @@ def test_ssi_download_links_resolve_registered_routes():
                 view = response.get_json()["data"]["view"]
                 for url in expected_urls:
                     assert url in view
+    destroy_ctfd(app)
+
+
+def test_ssi_practice8_kinds_serve_artifacts():
+    from CTFd.models import Flags
+
+    class PluginTestingConfig(TestingConfig):
+        SQLALCHEMY_ENGINE_OPTIONS = {}
+
+    app = create_ctfd(config=PluginTestingConfig, enable_plugins=True)
+    with app.app_context():
+        challenge = gen_challenge(app.db)
+        challenge_id = challenge.id
+        gen_user(
+            app.db,
+            name="campus-user",
+            email="campus@example.com",
+            password="password",
+            campus_id="12345",
+        )
+        flag = Flags(
+            challenge_id=challenge_id,
+            type="campus_hmac",
+            content="practice8-secret",
+            data="aes_weak_bruteforce",
+        )
+        app.db.session.add(flag)
+        app.db.session.commit()
+
+        expected = {
+            "aes_weak_bruteforce": [
+                f"/campus/aes_weak/{challenge_id}/credenciales.enc"
+            ],
+            "aes_ecb_bmp": [f"/campus/aes_ecb_bmp/{challenge_id}/flag_ecb.bmp"],
+            "rsa_common_modulus": [
+                f"/campus/rsa_common/{challenge_id}/pub1.pem",
+                f"/campus/rsa_common/{challenge_id}/pub2.pem",
+                f"/campus/rsa_common/{challenge_id}/cipher1.bin",
+                f"/campus/rsa_common/{challenge_id}/cipher2.bin",
+            ],
+            "x509_signed_zip": [
+                f"/campus/x509_signed/{challenge_id}/servidor.crt",
+                f"/campus/x509_signed/{challenge_id}/mensajes.zip",
+            ],
+            "rsa_low_exponent": [
+                f"/campus/rsa_low_exp/{challenge_id}/admin.crt",
+                f"/campus/rsa_low_exp/{challenge_id}/clave_sesion.enc",
+                f"/campus/rsa_low_exp/{challenge_id}/datos_secretos.enc",
+            ],
+        }
+
+        with login_as_user(app, "campus-user") as client:
+            for kind, urls in expected.items():
+                stored_flag = Flags.query.filter_by(challenge_id=challenge_id).first()
+                stored_flag.data = kind
+                app.db.session.commit()
+
+                response = client.get(f"/api/v1/challenges/{challenge_id}")
+                assert response.status_code == 200
+                view = response.get_json()["data"]["view"]
+                for url in urls:
+                    assert url in view
+
+                for url in urls:
+                    response = client.get(url)
+                    assert response.status_code == 200, (kind, url)
+                    assert response.data
     destroy_ctfd(app)
 
 

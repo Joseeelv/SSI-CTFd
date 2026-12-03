@@ -25,6 +25,11 @@
     <option value="gpg_sym" {% if data == 'gpg_sym' %}selected{% endif %}>GPG Simetrico</option>
     <option value="gpg_asym" {% if data == 'gpg_asym' %}selected{% endif %}>GPG Asimetrico</option>
     <option value="x509" {% if data == 'x509' %}selected{% endif %}>X.509 Certificado</option>
+    <option value="aes_weak_bruteforce" {% if data == 'aes_weak_bruteforce' %}selected{% endif %}>AES debil (fuerza bruta)</option>
+    <option value="aes_ecb_bmp" {% if data == 'aes_ecb_bmp' %}selected{% endif %}>AES ECB sobre BMP</option>
+    <option value="rsa_common_modulus" {% if data == 'rsa_common_modulus' %}selected{% endif %}>RSA modulo comun</option>
+    <option value="x509_signed_zip" {% if data == 'x509_signed_zip' %}selected{% endif %}>X.509 + ZIP firmado</option>
+    <option value="rsa_low_exponent" {% if data == 'rsa_low_exponent' %}selected{% endif %}>RSA exponente bajo e=3</option>
     <option value="ambos" {% if data == 'ambos' %}selected{% endif %}>AES y RSA (legacy)</option>
   </select>
 </div>
