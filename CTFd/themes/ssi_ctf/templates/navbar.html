@@ -1,8 +1,9 @@
 <nav class="navbar" role="navigation" aria-label="Navegación principal">
     <div class="navbar-inner">
-        <a href="{{ url_for('challenges.listing') }}" class="navbar-brand glitch" aria-label="SSI CTF - Inicio"
-            data-text="SSI CTF">
-            <span>SSI CTF</span>
+        <a href="{{ url_for('challenges.listing') }}" class="navbar-brand" aria-label="SSI CTF - Inicio">
+            <img src="{{ url_for('views.themes_beta', path='uca-mark.png') }}" alt="" aria-hidden="true"
+                class="navbar-brand-logo" width="32" height="32">
+            <span class="glitch" data-text="SSI CTF">SSI CTF</span>
         </a>
 
         <!-- Mobile menu button -->

@@ -1,0 +1,7 @@
+name,email,password,team_name,team_email,team_password,team_captain,campus_id
+alice,alice@example.com,password123,CyberWolves,equipo-1@example.com,password123,TRUE,1001
+bob,bob@example.com,password123,CyberWolves,equipo-1@example.com,password123,FALSE,1002
+charlie,charlie@example.com,password123,NullPointers,equipo-2@example.com,password123,TRUE,1003
+dana,dana@example.com,password123,NullPointers,equipo-2@example.com,password123,FALSE,1004
+jose luis,jose@gmail.com,password123,Grupo 1 SSI,equipo-3@example.com,password123,TRUE,12345
+pedro,pedro@gmail.com,password123,Grupo 1 SSI,equipo-3@example.com,password123,FALSE,2132132

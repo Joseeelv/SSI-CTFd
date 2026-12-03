@@ -743,18 +743,15 @@ pre code {
   text-decoration: none;
 }
 
-.navbar-brand::before {
-  content: "S";
+.navbar-brand-logo {
+  display: block;
   width: 32px;
   height: 32px;
-  background: linear-gradient(145deg, var(--color-primary), #3aa99f);
-  border-radius: var(--radius-md);
-  display: grid;
-  place-items: center;
-  color: var(--color-on-primary);
-  font-weight: 900;
-  font-size: var(--font-size-sm);
-  box-shadow: 0 0 24px rgba(104, 211, 199, 0.18);
+  object-fit: contain;
+}
+
+.navbar-brand > span {
+  display: inline-block;
 }
 
 /* Mobile menu toggle */

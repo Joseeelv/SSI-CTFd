@@ -1,5 +1,6 @@
-import pandas as pd
 import sys
+
+import pandas as pd
 
 
 def convert_to_ctfd_format(input_csv: str, output_csv: str):
@@ -27,17 +28,18 @@ def convert_to_ctfd_format(input_csv: str, output_csv: str):
 
     # 3. Mapeo de campos de equipo desde 'Grupos'
     team_cols = df["Grupos"].astype(str).str.split(",", expand=True)
-    df["team_name"] = team_cols[0].str.strip()
-    df["team_email"] = team_cols[1].str.strip() if len(team_cols.columns) > 1 else ""
-    df["team_password"] = team_cols[2].str.strip() if len(team_cols.columns) > 2 else ""
-
-    # Booleano formateado como string en mayúsculas para coincidir con Prueba.csv
-    is_captain = (
-        team_cols[3].str.strip().str.upper().eq("TRUE")
-        if len(team_cols.columns) > 3
-        else False
+    df["team_name"] = team_cols[0].fillna("").astype(str).str.strip()
+    # CTFd exige email y password de equipo no vacios: sin ellos el import
+    # crea los usuarios pero descarta el equipo ("Field may not be null").
+    team_order = {name: i for i, name in enumerate(df["team_name"].unique(), 1)}
+    df["team_email"] = df["team_name"].map(
+        lambda name: f"equipo-{team_order[name]}@example.com"
     )
-    df["team_captain"] = is_captain.map({True: "TRUE", False: "FALSE"})
+    df["team_password"] = "password123"
+    # La primera persona de cada equipo es la capitana; las demás no.
+    df["team_captain"] = (~df["team_name"].duplicated()).map(
+        {True: "TRUE", False: "FALSE"}
+    )
 
     # 4. campus_id mapeado desde Número de ID
     df["campus_id"] = df["Número de ID"].astype(str).str.strip()

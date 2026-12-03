@@ -3,34 +3,60 @@
   <small>Clave secreta del reto (no la flag)</small>
 </label>
 <div class="form-group">
-  <input type="text" class="form-control" name="content"
-         placeholder="Ej: aes-2026-8f3a1c9e" required>
+  <input
+    type="text"
+    class="form-control"
+    name="content"
+    placeholder="Ej: aes-2026-8f3a1c9e"
+    required
+  />
 </div>
 <div class="form-group">
   <label>
     Artefactos a mostrar:
-    <small>Determina los enlaces de descarga que se anaden a la descripcion</small>
+    <small
+      >Determina los enlaces de descarga que se anaden a la descripcion</small
+    >
   </label>
   <select class="form-control" name="data">
-    <option value="ninguno" {% if data == 'ninguno' %}selected{% endif %}>Ninguno (sin enlaces)</option>
-    <option value="aes" {% if data == 'aes' %}selected{% endif %}>AES (CBC + CTR)</option>
-    <option value="aes_ecb" {% if data == 'aes_ecb' %}selected{% endif %}>AES ECB Patrones</option>
-    <option value="aes_cbc_pass" {% if data == 'aes_cbc_pass' %}selected{% endif %}>AES CBC Contrasena</option>
-    <option value="aes_flow" {% if data == 'aes_flow' %}selected{% endif %}>AES OFB/CFB/CTR/GCM</option>
-    <option value="rsa" {% if data == 'rsa' %}selected{% endif %}>RSA (legacy)</option>
-    <option value="rsa_oaep" {% if data == 'rsa_oaep' %}selected{% endif %}>RSA OAEP Confidencialidad</option>
-    <option value="rsa_sign" {% if data == 'rsa_sign' %}selected{% endif %}>RSA Firma Autenticidad</option>
-    <option value="rsa_hybrid" {% if data == 'rsa_hybrid' %}selected{% endif %}>RSA Hibrido</option>
-    <option value="hash" {% if data == 'hash' %}selected{% endif %}>Hash Integridad</option>
-    <option value="gpg_sym" {% if data == 'gpg_sym' %}selected{% endif %}>GPG Simetrico</option>
-    <option value="gpg_asym" {% if data == 'gpg_asym' %}selected{% endif %}>GPG Asimetrico</option>
-    <option value="x509" {% if data == 'x509' %}selected{% endif %}>X.509 Certificado</option>
-    <option value="aes_weak_bruteforce" {% if data == 'aes_weak_bruteforce' %}selected{% endif %}>AES debil (fuerza bruta)</option>
-    <option value="aes_ecb_bmp" {% if data == 'aes_ecb_bmp' %}selected{% endif %}>AES ECB sobre BMP</option>
-    <option value="rsa_common_modulus" {% if data == 'rsa_common_modulus' %}selected{% endif %}>RSA modulo comun</option>
-    <option value="x509_signed_zip" {% if data == 'x509_signed_zip' %}selected{% endif %}>X.509 + ZIP firmado</option>
-    <option value="rsa_low_exponent" {% if data == 'rsa_low_exponent' %}selected{% endif %}>RSA exponente bajo e=3</option>
-    <option value="ambos" {% if data == 'ambos' %}selected{% endif %}>AES y RSA (legacy)</option>
+    <option value="ninguno" selected>Ninguno (sin enlaces)</option>
+
+    <optgroup label="Simetrico">
+      <option value="aes_cbc_pass">AES-256-CBC con contraseña</option>
+      <option value="gpg_sym">GPG simetrico (backup_flag.txt.gpg)</option>
+      <option value="aes_weak_bruteforce">
+        AES debil: modo + PIN de 4 digitos
+      </option>
+      <option value="aes_ecb_bmp">AES-ECB sobre BMP (pinguino)</option>
+    </optgroup>
+
+    <optgroup label="Asimetrico">
+      <option value="rsa_oaep">RSA-OAEP confidencialidad</option>
+      <option value="gpg_asym">
+        GPG asimetrico (importar clave y descifrar)
+      </option>
+      <option value="rsa">RSA de 256 bits (factorizar N)</option>
+      <option value="rsa_common_modulus">RSA modulo comun</option>
+    </optgroup>
+
+    <optgroup label="Hibrido, firmas y certificados">
+      <option value="rsa_hybrid">Hibrido RSA + AES (foto secreta)</option>
+      <option value="rsa_sign">Firma digital (3 comunicados)</option>
+      <option value="x509_signed_zip">
+        X.509 + ZIP de 50 mensajes firmados
+      </option>
+      <option value="rsa_low_exponent">RSA exponente bajo e=3</option>
+    </optgroup>
+
+    <optgroup label="Extras">
+      <option value="aes">AES-CBC + padding oracle (challenge.bin)</option>
+      <option value="aes_ctr">AES-CTR con nonce reutilizado</option>
+      <option value="aes_ecb">AES ECB patrones (texto)</option>
+      <option value="aes_flow">AES OFB/CFB/CTR/GCM encadenado</option>
+      <option value="hash">Hash integridad (25 documentos)</option>
+      <option value="x509">X.509 certificado con la flag</option>
+      <option value="ambos">AES-CBC + RSA 256 bits (legacy)</option>
+    </optgroup>
   </select>
 </div>
-<input type="hidden" name="type" value="campus_hmac">
+<input type="hidden" name="type" value="campus_hmac" />
