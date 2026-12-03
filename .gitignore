@@ -101,6 +101,10 @@ CTFd/themes/*
 # local user import data (test credentials)
 users.csv
 users-ssi.csv
+usuarios-finals.csv
 
 # negated plugin dirs re-include bytecode
 CTFd/plugins/plugins_ssi/**/__pycache__/
+
+# Zed configuration
+.zed/
